@@ -1,99 +1,59 @@
-import debounce from "./debounce";
+import debounce from './debounce.js';
 
-const Autocomplete = {
-  wrapInput: function() {
-    let wrapper = document.createElement('div');
-    wrapper.classList.add('autocomplete-wrapper');
-    this.input.parentNode.appendChild(wrapper); // make wrapper a sibling to input
-    wrapper.appendChild(this.input); // place input inside wrapper (now child of wrapper)
-  },
+class Autocomplete {
+  constructor (input, url) {
+    this.input = input;
+    this.url = url;
 
-  createUI: function() {
-    let listUI = document.createElement('ul');
-    listUI.classList.add('autocomplete-ui');
-    this.input.parentNode.appendChild(listUI); // make listUI a sibling to input
-    this.listUI = listUI; // saves listUI as a property to Autocomplete
+    this.listUI = null;
+    this.overlay = null;
 
-    let overlay = document.createElement('div');
-    overlay.classList.add('autocomplete-overlay');
-    overlay.style.width = `${this.input.clientWidth}px`;
+    this.visible = false;
+    this.matches = [];
+    this.selectedIndex = null;
+    this.previousValue = null;
+    this.bestMatchIndex = null;
 
-    this.input.parentNode.appendChild(overlay);
-    this.overlay = overlay;
-  },
+    this.wrapInput();
+    this.createUI();
+    this.valueChanged = debounce(this.valueChanged.bind(this), 300);
+    this.bindEvents();
+  }
 
-  bindEvents: function() {
+  bindEvents() {
     this.input.addEventListener('input', this.valueChanged);
     this.input.addEventListener('keydown', this.handleKeydown.bind(this));
     this.listUI.addEventListener('mousedown', this.handleMousedown.bind(this));
-  },
+  }
 
-  handleKeydown: function(event) {
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();  // prevents default for downKey
-        // if nothing selected OR last list item is selected
-        if (this.selectedIndex === null || this.selectedIndex === this.matches.length - 1) {
-          this.selectedIndex = 0;  // go to the first list item
-        } else {
-          this.selectedIndex += 1;  // go to the next list item
-        }
-        this.bestMatchIndex = null;
-        this.draw();
-        break;
-      case 'ArrowUp':
-        event.preventDefault();  // prevents default for upKey
-        // if nothing selected OR first item is selected
-        if (this.selectedIndex === null || this.selectedIndex === 0) {
-          this.selectedIndex = this.matches.length - 1; // go to last item
-        } else {
-          this.selectedIndex -= 1; // go to the previous item
-        }
-        this.bestMatchIndex = null;
-        this.draw();
-        break;
-      case 'Tab':
-        if (this.bestMatchIndex !== null && this.matches.length !== 0) {
-          this.input.value = this.matches[this.bestMatchIndex].name;
-          event.preventDefault();
-        }
-        this.reset();
-        break;
-      case 'Enter':
-        this.reset();
-        break;
-      case 'Escape':
-        this.input.value = this.previousValue;
-        this.reset();
-        break;
-    }
-  },
+  wrapInput() {
+    let wrapper = document.createElement('div');
+    wrapper.classList.add('autocomplete-wrapper');
+    this.input.parentNode.appendChild(wrapper);
+    wrapper.appendChild(this.input);
+  }
 
-  handleMousedown: function(event) {
-    let target = event.target;
-    this.input.value = target.textContent;
-    this.reset();
-  },
+  createUI() {
+    let listUI = document.createElement('ul');
+    listUI.classList.add('autocomplete-ui');
+    this.input.parentNode.appendChild(listUI);
+    this.listUI = listUI;
 
-  fetchMatches: async function(query) {
-    let response = await fetch(`${this.url}${encodeURIComponent(query)}`);
-    let data = await response.json();
-    return data;
-  },
+    let overlay = document.createElement('div');
+    overlay.classList.add('autocomplete-overlay');
+    overlay.style.width = this.input.clientWidth + 'px';
 
-  generateOverlayContent: function(value, match) {
-    let end = match.name.slice(value.length);
-    return value + end;
-  },
+    this.input.parentNode.appendChild(overlay);
+    this.overlay = overlay;
+  }
 
-  draw: function() {
+  draw() {
     while (this.listUI.lastChild) {
-      // remove all previously rendered items / list elements
       this.listUI.removeChild(this.listUI.lastChild);
     }
 
     if (!this.visible) {
-      this.overlay.textContent = '';  // reset the autocomplete overlay
+      this.overlay.textContent = '';
       return;
     }
 
@@ -116,19 +76,75 @@ const Autocomplete = {
       li.textContent = match.name;
       this.listUI.appendChild(li);
     });
-  },
+  }
 
-  reset: function() {
+  generateOverlayContent(value, match) {
+    let end = match.name.substr(value.length);
+    return value + end;
+  }
+
+  async fetchMatches(query) {
+    let response = await fetch(`${this.url}${encodeURIComponent(query)}`);
+    let data = await response.json();
+    return data;
+  }
+
+  handleKeydown(event) {
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        if (this.selectedIndex === null || this.selectedIndex === this.matches.length - 1) {
+          this.selectedIndex = 0;
+        } else {
+          this.selectedIndex += 1;
+        }
+        this.bestMatchIndex = null;
+        this.draw();
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        if (this.selectedIndex === null || this.selectedIndex === 0) {
+          this.selectedIndex = this.matches.length - 1;
+        } else {
+          this.selectedIndex -= 1;
+        }
+        this.bestMatchIndex = null;
+        this.draw();
+        break;
+      case 'Tab':
+        if (this.bestMatchIndex !== null && this.matches.length !== 0) {
+          this.input.value = this.matches[this.bestMatchIndex].name;
+          event.preventDefault();
+        }
+        this.reset();
+        break;
+      case 'Enter':
+        this.reset();
+        break;
+      case 'Escape':
+        this.input.value = this.previousValue;
+        this.reset();
+        break;
+    }
+  }
+
+  handleMousedown(event) {
+    let element = event.target;
+    this.input.value = element.textContent;
+    this.reset();
+  }
+
+  reset() {
     this.visible = false;
     this.matches = [];
-    this.bestMatchIndex = null;
     this.selectedIndex = null;
     this.previousValue = null;
+    this.bestMatchIndex = null;
 
     this.draw();
-  },
+  }
 
-  valueChanged: async function() {
+  async valueChanged() {
     let value = this.input.value;
     this.previousValue = value;
 
@@ -141,31 +157,10 @@ const Autocomplete = {
     } else {
       this.reset();
     }
-  },
-
-  init: function() {
-    this.input = document.querySelector('input');
-    this.url = '/countries?matching=';
-
-    this.listUI = null;
-    this.overlay = null;
-    this.bestMatchIndex = null;
-    this.selectedIndex = null;
-    this.previousValue = null;
-
-    this.visible = false;
-    this.matches = [];
-
-    this.wrapInput();
-    this.createUI();
-
-    this.valueChanged = debounce(this.valueChanged.bind(this), 300);
-
-    this.bindEvents();
-    this.reset();
   }
-};
+}
 
 document.addEventListener('DOMContentLoaded', () => {
-  Autocomplete.init();
+  let input = document.querySelector('input');
+  let autocomplete = new Autocomplete(input, "/countries?matching=");
 });
