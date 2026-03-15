@@ -23,6 +23,7 @@ const Autocomplete = {
   bindEvents: function() {
     this.input.addEventListener('input', this.valueChanged.bind(this));
     this.input.addEventListener('keydown', this.handleKeydown.bind(this));
+    this.listUI.addEventListener('mousedown', this.handleMousedown.bind(this));
   },
 
   handleKeydown: function(event) {
@@ -64,6 +65,12 @@ const Autocomplete = {
         this.reset();
         break;
     }
+  },
+
+  handleMousedown: function(event) {
+    let target = event.target;
+    this.input.value = target.textContent;
+    this.reset();
   },
 
   fetchMatches: async function(query) {
