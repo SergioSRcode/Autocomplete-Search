@@ -20,15 +20,86 @@ const Autocomplete = {
     this.overlay = overlay;
   },
 
+  bindEvents: function() {
+    this.input.addEventListener('input', this.valueChanged.bind(this));
+  },
+
+  fetchMatches: async function(query) {
+    let response = await fetch(`${this.url}${encodeURIComponent(query)}`);
+    let data = await response.json();
+    return data;
+  },
+
+  generateOverlayContent: function(value, match) {
+    let end = match.name.slice(value.length);
+    return value + end;
+  },
+
+  draw: function() {
+    while (this.listUI.lastChild) {
+      // remove all previously rendered items / list elements
+      this.listUI.removeChild(this.listUI.lastChild);
+    }
+
+    if (!this.visible) {
+      this.overlay.textContent = '';  // reset the autocomplete overlay
+      return;
+    }
+
+    if (this.bestMatchIndex !== null && this.matches.length !== 0) {
+      let selected = this.matches[this.bestMatchIndex];
+      this.overlay.textContent = this.generateOverlayContent(this.input.value, selected);
+    } else {
+      this.overlay.textContent = '';
+    }
+
+    this.matches.forEach(match => {
+      let li = document.createElement('li');
+      li.classList.add('autocomplete-ui-choice');
+
+      li.textContent = match.name;
+      this.listUI.appendChild(li);
+    });
+  },
+
+  reset: function() {
+    this.visible = false;
+    this.matches = [];
+    this.bestMatchIndex = null;
+
+    this.draw();
+  },
+
+  valueChanged: async function() {
+    let value = this.input.value;
+
+    if (value.length > 0) {
+      this.matches = await this.fetchMatches(value);
+      this.visible = true;
+      this.bestMatchIndex = 0;
+      this.draw();
+    } else {
+      this.reset();
+    }
+  },
+
   init: function() {
     this.input = document.querySelector('input');
     this.url = '/countries?matching=';
 
     this.listUI = null;
     this.overlay = null;
-    
+    this.bestMatchIndex = null;
+    this.selectedIndex = null;
+
+    this.visible = false;
+    this.matches = [];
+
     this.wrapInput();
     this.createUI();
+
+    this.bindEvents();
+    this.reset();
   }
 };
 
