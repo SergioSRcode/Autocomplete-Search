@@ -49,6 +49,20 @@ const Autocomplete = {
         this.bestMatchIndex = null;
         this.draw();
         break;
+      case 'Tab':
+        if (this.bestMatchIndex !== null && this.matches.length !== 0) {
+          this.input.value = this.matches[this.bestMatchIndex].name;
+          event.preventDefault();
+        }
+        this.reset();
+        break;
+      case 'Enter':
+        this.reset();
+        break;
+      case 'Escape':
+        this.input.value = this.previousValue;
+        this.reset();
+        break;
     }
   },
 
@@ -100,12 +114,14 @@ const Autocomplete = {
     this.matches = [];
     this.bestMatchIndex = null;
     this.selectedIndex = null;
+    this.previousValue = null;
 
     this.draw();
   },
 
   valueChanged: async function() {
     let value = this.input.value;
+    this.previousValue = value;
 
     if (value.length > 0) {
       this.matches = await this.fetchMatches(value);
@@ -126,6 +142,7 @@ const Autocomplete = {
     this.overlay = null;
     this.bestMatchIndex = null;
     this.selectedIndex = null;
+    this.previousValue = null;
 
     this.visible = false;
     this.matches = [];
